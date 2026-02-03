@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>UPDATE: VEDANT v20.26</title>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap" rel="stylesheet">
+
+    <style>
+        :root {
+            --bg-color: #0d0d0d;
+            --primary-green: #00ff41;
+            --warning-red: #ff3333;
+            --gold: #ffd700;
+            --scanline: rgba(0, 0, 0, 0.5);
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--primary-green);
+            font-family: 'Share Tech Mono', monospace;
+            margin: 0;
+            height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            text-transform: uppercase;
+        }
+
+        /* --- CRT EFFECT OVERLAY --- */
+        body::before {
+            content: " ";
+            display: block;
+            position: absolute;
+            top: 0;
+            left: 0;
+            bottom: 0;
+            right: 0;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%), linear-gradient(90deg, rgba(255, 0, 0, 0.06), rgba(0, 255, 0, 0.02), rgba(0, 0, 255, 0.06));
+            z-index: 2;
+            background-size: 100% 2px, 3px 100%;
+            pointer-events: none;
+        }
+
+        .container {
+            width: 90%;
+            max-width: 800px;
+            border: 2px solid var(--primary-green);
+            padding: 40px;
+            box-shadow: 0 0 20px var(--primary-green);
+            background: rgba(0, 20, 0, 0.9);
+            position: relative;
+            z-index: 3;
+            min-height: 450px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+        }
+
+        h1 {
+            font-size: 1.8rem;
+            border-bottom: 2px dashed var(--primary-green);
+            padding-bottom: 10px;
+            margin-bottom: 30px;
+            text-shadow: 0 0 10px var(--primary-green);
+            color: var(--primary-green);
+        }
+
+        .warning-header {
+            color: var(--warning-red);
+            border-color: var(--warning-red);
+            text-shadow: 0 0 10px var(--warning-red);
+        }
+
+        p {
+            font-size: 1.1rem;
+            line-height: 1.6;
+            margin-bottom: 20px;
+            text-align: left;
+            width: 100%;
+        }
+
+        .scene {
+            display: none;
+            width: 100%;
+            animation: fadeIn 0.5s ease;
+        }
+
+        .scene.active {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        /* --- BUTTONS --- */
+        .btn {
+            background: transparent;
+            color: var(--primary-green);
+            border: 2px solid var(--primary-green);
+            padding: 10px 20px;
+            font-family: 'Share Tech Mono', monospace;
+            font-size: 1rem;
+            cursor: pointer;
+            margin: 10px;
+            transition: 0.3s;
+            text-transform: uppercase;
+            box-shadow: 0 0 5px var(--primary-green);
+        }
+
+        .btn:hover {
+            background: var(--primary-green);
+            color: black;
+            box-shadow: 0 0 20px var(--primary-green);
+        }
+
+        .btn-red {
+            border-color: var(--warning-red);
+            color: var(--warning-red);
+            box-shadow: 0 0 5px var(--warning-red);
+        }
+
+        .btn-red:hover {
+            background: var(--warning-red);
+            color: black;
+        }
+
+        .btn-gold {
+            border-color: var(--gold);
+            color: var(--gold);
+            box-shadow: 0 0 5px var(--gold);
+        }
+
+        .btn-gold:hover {
+            background: var(--gold);
+            color: black;
+        }
+
+        /* --- SPECIAL ELEMENTS --- */
+        .charge-box {
+            border: 1px solid #333;
+            padding: 15px;
+            width: 100%;
+            margin-bottom: 20px;
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        .verdict {
+            font-size: 1.2rem;
+            font-weight: bold;
+            color: var(--warning-red);
+            margin-top: 10px;
+            display: none;
+            text-align: center;
+        }
+
+        .status-text {
+            color: var(--gold);
+            font-weight: bold;
+        }
+
+        #typing-text {
+            color: var(--gold);
+            font-weight: bold;
+            white-space: pre-wrap;
+            text-align: left;
+            min-height: 100px;
+        }
+
+        /* Loading Bar */
+        .loader-container {
+            width: 100%;
+            background: #333;
+            height: 10px;
+            margin-top: 20px;
+            display: none;
+        }
+
+        .loader-bar {
+            width: 0%;
+            height: 100%;
+            background: var(--primary-green);
+            transition: width 3s linear;
+        }
+
+        /* Teleport Button */
+        #btn-object {
+            position: relative;
+            transition: transform 0.1s;
+        }
+
+        .phase-title {
+            color: #888;
+            font-size: 0.9rem;
+            align-self: flex-start;
+            margin-bottom: 10px;
+        }
+
+        .blink {
+            animation: blinker 1s linear infinite;
+        }
+
+        @keyframes blinker {
+            50% {
+                opacity: 0;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="container">
+
+        <!-- SCENE 0: BOOT -->
+        <div id="scene-0" class="scene active">
+            <h1>SYSTEM BOOT_SEQUENCE</h1>
+            <p>> DETECTING HARDWARE: VEDANT_MAIN_BRAIN...</p>
+            <p>> CONNECTING TO SERVER: OMKAR.DEV...</p>
+            <p>> CHECKING FOR UPDATES...</p>
+            <div class="loader-container" style="display:block;">
+                <div class="loader-bar" id="load-bar"></div>
+            </div>
+        </div>
+
+        <!-- SCENE 1: UPDATE DETECTED -->
+        <div id="scene-1" class="scene">
+            <h1 class="warning-header blink">⚠️ UPDATE AVAILABLE ⚠️</h1>
+            <h3>PATCH: VEDANT v20.26</h3>
+            <p><strong>DEVELOPER:</strong> Omkar Ghuge Inc.</p>
+            <hr style="width:100%; border-color:#333;">
+            <p>> <strong>PATCH NOTES:</strong></p>
+            <p>This update fixes the 'Childhood' bug but introduces new stability issues like 'Back Pain' and 'Career
+                Stress'.</p>
+            <p>Do you wish to install?</p>
+            <br>
+            <button class="btn" onclick="nextScene(2)">[ INSTALL UPDATE ]</button>
+        </div>
+
+        <!-- SCENE 2: TECH QUIZ (BUGS) -->
+        <div id="scene-2" class="scene">
+            <div class="phase-title">PHASE 1/3: SYSTEM DIAGNOSTICS</div>
+            <h1>KNOWN BUGS REVIEW</h1>
+
+            <div id="bug1" class="charge-box">
+                <p>> <strong>BUG #1:</strong> "Memory Leak"</p>
+                <p>System fails to recall embarrassing things you did in 2024, but Plaintiff retains full logs.</p>
+                <div style="text-align: center;">
+                    <button class="btn btn-red" onclick="judge('bug1', 'bug2', '> STATUS: WONT FIX', true)">CLEAR
+                        LOGS</button>
+                    <button class="btn" onclick="judge('bug1', 'bug2', '> STATUS: WONT FIX', true)">IGNORE</button>
+                </div>
+                <p class="verdict" id="v-bug1"></p>
+            </div>
+
+            <div id="bug2" class="charge-box" style="display:none;">
+                <p>> <strong>BUG #2:</strong> "Audio Driver Failure"</p>
+                <p>Output volume becomes uncontrollably loud when discussing politics or law.</p>
+                <div style="text-align: center;">
+                    <button class="btn btn-red"
+                        onclick="judge('bug2', 'bug3', '> STATUS: FEATURE, NOT A BUG', true)">LOWER VOLUME</button>
+                    <button class="btn"
+                        onclick="judge('bug2', 'bug3', '> STATUS: FEATURE, NOT A BUG', true)">ACCEPT</button>
+                </div>
+                <p class="verdict" id="v-bug2"></p>
+            </div>
+
+            <div id="bug3" class="charge-box" style="display:none;">
+                <p>> <strong>BUG #3:</strong> "Compatibility Error"</p>
+                <p>User refuses to admit that Omkar’s bike (Pulsar N160) is cooler than whatever he likes.</p>
+                <div style="text-align: center;">
+                    <button class="btn btn-red"
+                        onclick="judge('bug3', 'next-scene-3', '> STATUS: CRITICAL ERROR', true)">DENY</button>
+                    <button class="btn" onclick="judge('bug3', 'next-scene-3', '> STATUS: CRITICAL ERROR', true)">ADMIT
+                        DEFEAT</button>
+                </div>
+                <p class="verdict" id="v-bug3"></p>
+            </div>
+
+            <button id="btn-next-scene-3" class="btn" style="display:none;" onclick="nextScene(3)">[ RUN DEEP SCAN
+                ]</button>
+        </div>
+
+        <!-- SCENE 3: CRITICAL ERROR (ROAST INTRO) -->
+        <div id="scene-3" class="scene">
+            <h1 class="warning-header blink">⚠️ CRITICAL SYSTEM ERROR ⚠️</h1>
+            <p style="color:red;">> ERROR CODE: OLD-AGE-2026</p>
+            <p>> <strong>TARGET:</strong> Vedant Jadhavar</p>
+            <hr style="width:100%; border-color:#333;">
+            <p>> <strong>SYSTEM ANALYSIS:</strong></p>
+            <p>The subject has successfully leveled up, but wisdom stats remain critically low.</p>
+            <p>Immediate judicial intervention required.</p>
+            <br>
+            <button class="btn btn-red" onclick="nextScene(4)">[ INITIATE AUDIT ]</button>
+        </div>
+
+        <!-- SCENE 4: ROAST QUIZ -->
+        <div id="scene-4" class="scene">
+            <div class="phase-title">PHASE 2/3: PERSONALITY AUDIT</div>
+            <h1>CHARGES FILED</h1>
+
+            <div id="roast1" class="charge-box">
+                <p>> <strong>CHARGE #1:</strong> "First Degree Nerd-ery"</p>
+                <p>Caught reading books voluntarily when he could be gaming or riding bikes.</p>
+                <div style="text-align: center;">
+                    <button class="btn btn-red" onclick="judge('roast1', 'roast2', 'GUILTY', true)">DEFEND</button>
+                    <button class="btn" onclick="judge('roast1', 'roast2', 'GUILTY', true)">CONFESS</button>
+                </div>
+                <p class="verdict" id="v-roast1"></p>
+            </div>
+
+            <div id="roast2" class="charge-box" style="display:none;">
+                <p>> <strong>CHARGE #2:</strong> "Grand Theft Braincell"</p>
+                <p>Listening to his logic causes the Plaintiff (Omkar) to lose precious IQ points.</p>
+                <div style="text-align: center;">
+                    <button class="btn btn-red" onclick="judge('roast2', 'roast3', 'GUILTY AS CHARGED', true)">EXPLAIN
+                        LOGIC</button>
+                    <button class="btn"
+                        onclick="judge('roast2', 'roast3', 'GUILTY AS CHARGED', true)">APOLOGIZE</button>
+                </div>
+                <p class="verdict" id="v-roast2"></p>
+            </div>
+
+            <div id="roast3" class="charge-box" style="display:none;">
+                <p>> <strong>CHARGE #3:</strong> "Reckless Driving (of conversations)"</p>
+                <p>Steering normal conversations into deep philosophical debates for no reason.</p>
+                <div style="text-align: center;">
+                    <button class="btn btn-red"
+                        onclick="judge('roast3', 'next-scene-5', 'LICENSE REVOKED', true)">DEBATE THIS</button>
+                    <button class="btn" onclick="judge('roast3', 'next-scene-5', 'LICENSE REVOKED', true)">ACCEPT
+                        FATE</button>
+                </div>
+                <p class="verdict" id="v-roast3"></p>
+            </div>
+
+            <button id="btn-next-scene-5" class="btn" style="display:none;" onclick="nextScene(5)">[ PROCEED TO MITHIBAI
+                ]</button>
+        </div>
+
+        <!-- SCENE 5: THE MITHIBAI CHRONICLES -->
+        <div id="scene-5" class="scene">
+            <div class="phase-title">PHASE 3/3: THE MITHIBAI CHRONICLES</div>
+            <h1>EVIDENTIARY HEARING</h1>
+
+            <div id="c1" class="charge-box">
+                <p>> <strong>CHARGE #1:</strong> THE ENTRAPMENT</p>
+                <p>Crime: Unlawful Initiation of Brotherhood (First Day at Mithibai College).</p>
+                <div style="text-align: center;">
+                    <button class="btn btn-red" onclick="judge('c1', 'c2', 'GUILTY', false)">GUILTY</button>
+                    <button class="btn" onclick="judge('c1', 'c2', 'GUILTY', false)">INNOCENT</button>
+                </div>
+                <p class="verdict" id="v-c1">VERDICT: GUILTY (No parole)</p>
+            </div>
+
+            <div id="c2" class="charge-box" style="display:none;">
+                <p>> <strong>CHARGE #2:</strong> THE McDONALD'S DEFICIT</p>
+                <p>Crime: Fiscal Irresponsibility & Gluttony (Addiction to Burgers).</p>
+                <div style="text-align: center;">
+                    <button class="btn btn-red" onclick="judge('c2', 'c3', 'SUSTAINED', false)">GUILTY</button>
+                    <button class="btn" onclick="judge('c2', 'c3', 'SUSTAINED', false)">I'M HUNGRY</button>
+                </div>
+                <p class="verdict" id="v-c2">VERDICT: SUSTAINED</p>
+            </div>
+
+            <div id="c3" class="charge-box" style="display:none;">
+                <p>> <strong>CHARGE #3:</strong> THE CULINARY DISASTER</p>
+                <p>Crime: Mixing Fanta and Ice Cream (Violation of Taste Buds).</p>
+                <div style="text-align: center;">
+                    <button class="btn btn-red" onclick="judge('c3', 'finish', 'FORGIVEN', false)">REGRET IT</button>
+                    <button class="btn" onclick="judge('c3', 'finish', 'FORGIVEN', false)">DO IT AGAIN</button>
+                </div>
+                <p class="verdict" id="v-c3">VERDICT: FORGIVEN</p>
+            </div>
+
+            <button id="btn-proceed" class="btn" style="display:none;" onclick="nextScene(6)">[ PROCEED TO SENTENCING
+                ]</button>
+        </div>
+
+        <!-- SCENE 6: FINAL JUDGMENT -->
+        <div id="scene-6" class="scene">
+            <h1>FINAL JUDGMENT</h1>
+            <div id="typing-text"></div>
+            <br>
+            <div id="proposal-btns" style="display:none; width: 100%; text-align: center;">
+                <button class="btn btn-gold" style="font-size: 1.4rem;" onclick="celebrate()">I ACCEPT THE DEAL</button>
+                <br><br>
+                <button id="btn-object" class="btn btn-red" style="font-size: 0.8rem;" onmouseover="moveButton()"
+                    ontouchstart="moveButton()">I OBJECT</button>
+            </div>
+        </div>
+
+        <!-- SCENE 7: SUCCESS -->
+        <div id="scene-7" class="scene">
+            <h1 class="blink" style="color: var(--gold); border-color: var(--gold);">PLEA DEAL ACCEPTED!</h1>
+            <h2>HAPPY BIRTHDAY VEDANT!</h2>
+            <p style="text-align: center;">Friendship Contract Renewed: Lifetime.</p>
+            <p style="text-align: center;">Sentencing: 1 Year of Infinite Success.</p>
+            <br>
+            <p style="text-align: center; color: #888;">CASE CLOSED.<br><em>Justice Omkar Ghuge</em></p>
+            <button class="btn" onclick="generatePDF()">[ DOWNLOAD COURT ORDER ]</button>
+        </div>
+
+    </div>
+
+    <script>
+        /* --- 1. BOOT SEQUENCE --- */
+        window.onload = function () {
+            setTimeout(() => {
+                document.getElementById('load-bar').style.width = "100%";
+            }, 500);
+            setTimeout(() => {
+                nextScene(1);
+            }, 3500);
+        }
+
+        function nextScene(n) {
+            document.querySelectorAll('.scene').forEach(el => el.classList.remove('active'));
+            document.getElementById('scene-' + n).classList.add('active');
+
+            // Trigger typing effect if entering Scene 6 (Judgment)
+            if (n === 6) typeWriter();
+        }
+
+        /* --- 2. JUDGMENT LOGIC --- */
+        function judge(currentId, nextId, verdictText, isTech) {
+            // Disable buttons
+            const parent = document.getElementById(currentId);
+            parent.querySelectorAll('button').forEach(b => b.style.display = 'none');
+
+            // Show Verdict
+            const verdict = document.getElementById('v-' + currentId);
+            verdict.innerText = verdictText;
+            verdict.style.display = 'block';
+
+            // Wait and go next
+            setTimeout(() => {
+                if (nextId === 'next-scene-3') {
+                    document.getElementById('btn-next-scene-3').style.display = 'inline-block';
+                } else if (nextId === 'next-scene-5') {
+                    document.getElementById('btn-next-scene-5').style.display = 'inline-block';
+                } else if (nextId === 'finish') {
+                    document.getElementById('btn-proceed').style.display = 'inline-block';
+                } else {
+                    parent.style.display = 'none';
+                    document.getElementById(nextId).style.display = 'block';
+                }
+            }, 1200);
+        }
+
+        /* --- 3. TYPING EFFECT (FINAL JUDGMENT) --- */
+        const textToType = "The Court has reviewed the files from Mithibai to the present day...\n\nDespite the questionable food choices and the legal jargon, the evidence suggests you are a Tier-1 Friend.\n\nHowever, your Friendship Contract (v2025) has expired.\n\nPROPOSAL: I, Omkar Ghuge, offer a LIFETIME RENEWAL. Terms:\n- You handle the Law.\n- I handle the AI.\n- We both handle the McDonald's bill.\n\nDO YOU ACCEPT THE PLEA DEAL?";
+        let i = 0;
+
+        function typeWriter() {
+            if (i < textToType.length) {
+                document.getElementById("typing-text").innerHTML += textToType.charAt(i);
+                i++;
+                setTimeout(typeWriter, 30);
+            } else {
+                setTimeout(() => {
+                    document.getElementById('proposal-btns').style.display = 'block';
+                }, 500);
+            }
+        }
+
+        /* --- 4. THE TELEPORTING BUTTON --- */
+        function moveButton() {
+            const btn = document.getElementById('btn-object');
+            const container = document.querySelector('.container');
+            const rect = container.getBoundingClientRect();
+
+            const x = (Math.random() * (rect.width - 100)) - (rect.width / 2) + 50;
+            const y = (Math.random() * (rect.height - 100)) - (rect.height / 2) + 50;
+
+            btn.style.transform = `translate(${x}px, ${y}px)`;
+        }
+
+        /* --- 5. CELEBRATION & PDF --- */
+        function celebrate() {
+            nextScene(7);
+
+            var duration = 5 * 1000;
+            var end = Date.now() + duration;
+
+            (function frame() {
+                confetti({
+                    particleCount: 5, angle: 60, spread: 55, origin: { x: 0 },
+                    colors: ['#00ff41', '#ffd700']
+                });
+                confetti({
+                    particleCount: 5, angle: 120, spread: 55, origin: { x: 1 },
+                    colors: ['#00ff41', '#ffd700']
+                });
+
+                if (Date.now() < end) requestAnimationFrame(frame);
+            }());
+        }
+
+        function generatePDF() {
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF();
+
+            doc.setFont("courier", "bold");
+            doc.setLineWidth(2);
+            doc.rect(10, 10, 190, 277);
+
+            doc.setFontSize(22);
+            doc.text("LIFETIME CONTRACT RENEWAL", 105, 40, null, null, "center");
+
+            doc.setFontSize(12);
+            doc.text("CASE: VEDANT_BDAY_2026", 105, 55, null, null, "center");
+
+            doc.setFontSize(14);
+            doc.text("OFFICIAL DECREE", 105, 80, null, null, "center");
+
+            doc.setFont("courier", "normal");
+            doc.setFontSize(12);
+            const body = "The High Court has found Vedant Jadhavar GUILTY of being a Tier-1 Friend (Mithibai Approved).\n\nThe motion for a LIFETIME CONTRACT RENEWAL is hereby GRANTED.\n\nRoles:\n- Law: Vedant\n- AI: Omkar\n- McDonald's Bill: Shared\n\nSentencing:\n- 1 Year of good health.\n- 0 Compilation Errors.\n- Infinite Success.\n\nPlea Deal Accepted: Yes\n\nSigned,\nJUSTICE OMKAR GHUGE";
+
+            const splitText = doc.splitTextToSize(body, 170);
+            doc.text(splitText, 20, 100);
+
+            doc.setFontSize(30);
+            doc.setTextColor(0, 200, 0);
+            doc.text("SEALED", 105, 230, null, null, "center");
+
+            doc.save("Vedant_Lifetime_Contract.pdf");
+        }
+    </script>
+</body>
+
+</html>
